@@ -473,6 +473,31 @@
     transform:translateY(-3px);
   }
 
+  /* ---------- drag & drop ---------- */
+  .s-cell, .pool-chip{touch-action:none; user-select:none;}
+  .s-cell.filled:not(.anchor), .pool-chip{cursor:grab;}
+  .s-cell.filled:not(.anchor):active, .pool-chip:active{cursor:grabbing;}
+  .s-cell.dragging, .pool-chip.dragging{opacity:.32; transform:scale(.90); filter:none;}
+  .s-cell.drop-target{
+    box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--accent-hi), 0 0 22px var(--accent-glow);
+    z-index:4;
+  }
+  .pool.drop-pool{
+    border-color:var(--accent);
+    background:var(--accent-soft);
+    box-shadow:inset 0 0 0 1px rgba(216,155,106,.25);
+  }
+  .drag-ghost{
+    position:fixed; left:0; top:0; z-index:9999;
+    pointer-events:none;
+    border-radius:11px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 12px 32px rgba(0,0,0,.55), 0 0 0 2px rgba(216,155,106,.75);
+    transform:translate(-50%, -50%) scale(1.08);
+    opacity:.96;
+    will-change:left, top;
+  }
+  body.is-dragging{cursor:grabbing !important;}
+
   .sort-actions{
     display:flex; gap:12px; justify-content:center;
     margin-top:24px;
@@ -582,7 +607,7 @@
 
       <div class="shape-grid" id="sortShape"></div>
 
-      <p class="hint" id="sortHint">从下方选择色块，填入上方空位，使整块图形自然渐变</p>
+      <p class="hint" id="sortHint">拖入或点选色块填入空位，盘内色块可拖动互换</p>
 
       <div class="pool" id="sortPool"></div>
 
@@ -600,6 +625,50 @@
    0. 基础工具
    ============================================================ */
 const $ = id => document.getElementById(id);
+
+/* ============================================================
+   0.5 本地进度存档（localStorage）
+   ============================================================ */
+const SAVE_KEY = 'twilight_hue_save_v1';
+
+function loadSave(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return {};
+    const d = JSON.parse(raw);
+    return (d && typeof d === 'object') ? d : {};
+  }catch(e){ return {}; }
+}
+
+function writeSave(data){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(data)); }catch(e){ /* 隐私模式 / 存储受限：静默降级 */ }
+}
+
+const saveData = loadSave();
+saveData.test = saveData.test || {};
+saveData.sort = saveData.sort || {};
+const sortBoards = { easy:null, medium:null, hard:null };
+
+function saveProgress(){
+  saveData.test = {
+    level: testState.level,
+    score: testState.score,
+    passed: testState.passed.slice(0, TEST_LEVELS.length),
+    finished: !!testState.finished,
+    cur: testState.cur || null,
+  };
+  saveData.sort = {
+    diff: sortState.diff,
+    pos: { easy: sortPos.easy, medium: sortPos.medium, hard: sortPos.hard },
+    progress: {
+      easy: Array.from(sortProgress.easy),
+      medium: Array.from(sortProgress.medium),
+      hard: Array.from(sortProgress.hard),
+    },
+    boards: sortBoards,
+  };
+  writeSave(saveData);
+}
 
 /* ---------- OKLab / OKLCH → sRGB ---------- */
 function oklabToHex(L, a, b){
@@ -665,6 +734,12 @@ const TEST_LEVELS = [
   { n: 6, delta: 0.0140 },
 ];
 const TEST_MAX_SCORE = TEST_LEVELS.length * 1000;
+/* 每关满分 1000 = 正确率 800 + 速度奖励 200；速度只奖不罚，不设倒计时 */
+const ACC_MAX = 800;
+const ACC_ERR = 250;
+const SPEED_MAX = 200;
+const SPEED_FAST_SEC = 1.5;
+function speedWindowSec(n){ return 6 + n; }
 
 const testState = {
   level: 0,
@@ -673,6 +748,9 @@ const testState = {
   oddIndex: -1,
   locked: false,
   passed: [],
+  finished: false,
+  cur: null,
+  startedAt: 0,
 };
 
 function setTestHint(text, cls){
@@ -696,25 +774,39 @@ function updateTestHead(){
   });
 }
 
-function renderTestLevel(){
+function renderTestLevel(savedCur){
   const lv = TEST_LEVELS[testState.level];
   testState.errors = 0;
   testState.locked = false;
 
   const total = lv.n * lv.n;
-  testState.oddIndex = Math.floor(Math.random() * total);
+  let baseHex, oddHex;
 
-  // 基准色：明度略高、饱和度适中，色差更容易被察觉
-  const L = 0.60 + Math.random() * 0.15;
-  const C = 0.07 + Math.random() * 0.05;
-  const h = Math.random() * 360;
+  // 恢复存档时复用当前关题面；否则重新生成
+  if (savedCur && savedCur.n === lv.n && Number.isInteger(savedCur.oddIndex)
+      && savedCur.oddIndex >= 0 && savedCur.oddIndex < total
+      && typeof savedCur.baseHex === 'string' && typeof savedCur.oddHex === 'string'){
+    testState.oddIndex = savedCur.oddIndex;
+    baseHex = savedCur.baseHex;
+    oddHex  = savedCur.oddHex;
+  } else {
+    testState.oddIndex = Math.floor(Math.random() * total);
 
-  let sign = Math.random() < 0.5 ? 1 : -1;
-  if (L + sign * lv.delta > 0.90) sign = -1;
-  if (L + sign * lv.delta < 0.30) sign = 1;
+    // 基准色：明度略高、饱和度适中，色差更容易被察觉
+    const L = 0.60 + Math.random() * 0.15;
+    const C = 0.07 + Math.random() * 0.05;
+    const h = Math.random() * 360;
 
-  const baseHex = oklchToHex(L, C, h);
-  const oddHex  = oklchToHex(L + sign * lv.delta, C, h);
+    let sign = Math.random() < 0.5 ? 1 : -1;
+    if (L + sign * lv.delta > 0.90) sign = -1;
+    if (L + sign * lv.delta < 0.30) sign = 1;
+
+    baseHex = oklchToHex(L, C, h);
+    oddHex  = oklchToHex(L + sign * lv.delta, C, h);
+  }
+
+  testState.cur = { n: lv.n, oddIndex: testState.oddIndex, baseHex, oddHex };
+  testState.startedAt = Date.now();
 
   const grid = $('colorGrid');
   grid.innerHTML = '';
@@ -735,6 +827,7 @@ function renderTestLevel(){
 
   updateTestHead();
   setTestHint('找出颜色略微不同的那一格');
+  saveProgress();
 }
 
 function onTestCellClick(i){
@@ -743,14 +836,26 @@ function onTestCellClick(i){
 
   if (i === testState.oddIndex){
     testState.locked = true;
-    const pts = Math.max(0, 1000 - testState.errors * 200);
+    const lv = TEST_LEVELS[testState.level];
+    const elapsed = Math.max(0, (Date.now() - (testState.startedAt || Date.now())) / 1000);
+    const accPts = Math.max(0, ACC_MAX - testState.errors * ACC_ERR);
+    const win = speedWindowSec(lv.n);
+    const speedPts = elapsed <= SPEED_FAST_SEC ? SPEED_MAX
+      : elapsed >= win ? 0
+      : Math.round(SPEED_MAX * (win - elapsed) / (win - SPEED_FAST_SEC));
+    const pts = Math.min(1000, accPts + speedPts);
     testState.score += pts;
     testState.passed.push(pts);
 
+    // 结算即推进，避免刷新时重复得分
+    testState.level++;
+    testState.cur = null;
+
     grid.children[i].classList.add('ok');
-    setTestHint(`正确 · +${pts}`, 'ok');
-    updateTestHead();
-    setTimeout(nextTestLevel, 780);
+    setTestHint(`正确 · +${pts}（准确 ${accPts} · 敏捷 ${speedPts}）`, 'ok');
+    $('testScoreLabel').textContent = `${testState.score} 分`;
+    saveProgress();
+    setTimeout(nextTestLevel, 900);
 
   } else {
     testState.errors++;
@@ -761,8 +866,11 @@ function onTestCellClick(i){
     if (testState.errors >= 3){
       testState.locked = true;
       testState.passed.push(0);
+      testState.level++;
+      testState.cur = null;
       grid.children[testState.oddIndex].classList.add('reveal');
       setTestHint('本关未通过 · 答案已标出', 'bad');
+      saveProgress();
       setTimeout(nextTestLevel, 1500);
     } else {
       setTestHint(`再试一次（还剩 ${3 - testState.errors} 次机会）`, 'bad');
@@ -771,8 +879,9 @@ function onTestCellClick(i){
 }
 
 function nextTestLevel(){
-  testState.level++;
   if (testState.level >= TEST_LEVELS.length){
+    testState.finished = true;
+    saveProgress();
     showTestResult();
   } else {
     renderTestLevel();
@@ -780,6 +889,8 @@ function nextTestLevel(){
 }
 
 function showTestResult(){
+  testState.finished = true;
+  saveProgress();
   $('testPlay').hidden = true;
   $('testResult').hidden = false;
 
@@ -827,7 +938,10 @@ function showTestResult(){
 function resetTest(){
   testState.level = 0;
   testState.score = 0;
+  testState.errors = 0;
   testState.passed = [];
+  testState.finished = false;
+  testState.cur = null;
   $('testResult').hidden = true;
   $('testPlay').hidden = false;
   renderTestLevel();
@@ -1152,6 +1266,30 @@ function renderLevelPanel(){
   }
 }
 
+/* ---------- 棋盘存档 ---------- */
+function saveSortBoard(){
+  const p = sortState.puzzle;
+  if (!p) return;
+  const placed = {};
+  p.cells.forEach(c => { if (!c.locked && c.chip) placed[c.index] = c.chip.id; });
+  sortBoards[sortState.diff] = { level: sortState.level, placed };
+  saveProgress();
+}
+
+function restoreSortBoard(p){
+  const bd = sortBoards[sortState.diff];
+  if (!bd || bd.level !== sortState.level || !bd.placed) return;
+  Object.keys(bd.placed).forEach(k => {
+    const idx = Number(k);
+    const chipId = bd.placed[k];
+    const cell = p.cells.find(c => c.index === idx);
+    const chip = p.pool.find(c => c.id === chipId);
+    if (!cell || cell.locked || !chip) return;
+    p.pool = p.pool.filter(c => c.id !== chipId);
+    cell.chip = chip;
+  });
+}
+
 /* ---------- 渲染 ---------- */
 function renderSort(){
   const p = sortState.puzzle;
@@ -1195,6 +1333,7 @@ function renderSort(){
   });
 
   $('sortStatus').textContent = p.pool.length === 0 ? '已填满' : `剩余 ${p.pool.length} 块`;
+  saveSortBoard();
 }
 
 /* ---------- 提示文字 ---------- */
@@ -1211,7 +1350,7 @@ function refreshSortHint(){
       h.textContent = '完成 ✓';
       h.className = 'hint ok';
     } else {
-      h.textContent = `还有 ${wrong} 个色块不正确，点击已放置的色块可取出调整`;
+      h.textContent = `还有 ${wrong} 个色块不正确，点击或拖出已放置的色块可调整`;
       h.className = 'hint bad';
     }
     return;
@@ -1224,7 +1363,7 @@ function refreshSortHint(){
     h.textContent = '点击下方色块填入所选空位';
     h.className = 'hint';
   } else {
-    h.textContent = '从下方选择色块，填入上方空位，使整块图形自然渐变';
+    h.textContent = '拖入或点选色块填入空位，盘内色块可拖动互换';
     h.className = 'hint';
   }
 }
@@ -1248,6 +1387,7 @@ function checkBoard(){
     $('sortStatus').textContent = '完成 ✓';
 
     sortProgress[sortState.diff].add(sortState.level);
+    saveProgress();
     if (!$('levelPanel').hidden) renderLevelPanel();
 
     if (sortState.level < SORT_TOTAL - 1){
@@ -1269,7 +1409,7 @@ function checkBoard(){
 }
 
 /* ---------- 开始某一关 ---------- */
-function startSortLevel(){
+function startSortLevel(restore){
   clearSortTimer();
   sortState.busy = false;
   sortState.selectedChip = null;
@@ -1277,6 +1417,7 @@ function startSortLevel(){
   sortPos[sortState.diff] = sortState.level;
 
   sortState.puzzle = makePuzzle(sortState.diff, sortState.level);
+  if (restore) restoreSortBoard(sortState.puzzle);
 
   renderSort();
   updateSortHead();
@@ -1377,6 +1518,149 @@ function onSortChipClick(chipId){
   refreshSortHint();
 }
 
+/* ---------- 拖动放置 / 互换 ---------- */
+function moveChipBetweenCells(fromIdx, toIdx){
+  if (sortState.busy || fromIdx === toIdx) return;
+  const p = sortState.puzzle;
+  if (!p) return;
+  const from = p.cells.find(c => c.index === fromIdx);
+  const to   = p.cells.find(c => c.index === toIdx);
+  if (!from || !to || from.locked || to.locked || !from.chip) return;
+
+  // 两格互换（目标为空则相当于移动）
+  const tmp = to.chip;
+  to.chip = from.chip;
+  from.chip = tmp;
+
+  sortState.selectedChip = null;
+  sortState.selectedSlot = null;
+  renderSort();
+  checkBoard();
+}
+
+const drag = {
+  active:false, source:null, color:null, el:null,
+  startX:0, startY:0, pointerId:null, ghost:null,
+  target:null, suppressClick:false,
+};
+
+function clearDragTargets(){
+  document.querySelectorAll('.s-cell.drop-target, .pool.drop-pool')
+    .forEach(el => el.classList.remove('drop-target', 'drop-pool'));
+}
+
+function endDragVisual(){
+  if (drag.ghost){ drag.ghost.remove(); drag.ghost = null; }
+  document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+  clearDragTargets();
+  document.body.classList.remove('is-dragging');
+  drag.el = null;
+  drag.target = null;
+}
+
+function onSortPointerDown(e){
+  if (e.button !== undefined && e.button !== 0) return;
+  if (sortState.busy) return;
+  const chipEl = e.target.closest('.pool-chip');
+  const cellEl = e.target.closest('.s-cell');
+  let source = null, el = null;
+  if (chipEl){
+    source = { kind:'pool', chipId: chipEl.dataset.id };
+    el = chipEl;
+  } else if (cellEl && cellEl.classList.contains('filled') && !cellEl.classList.contains('anchor')){
+    source = { kind:'cell', index: +cellEl.dataset.index };
+    el = cellEl;
+  }
+  if (!source) return;
+
+  drag.active = false;
+  drag.pointerId = e.pointerId;
+  drag.source = source;
+  drag.color = el.style.background;
+  drag.el = el;
+  drag.startX = e.clientX;
+  drag.startY = e.clientY;
+
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', onDragEnd);
+  window.addEventListener('pointercancel', onDragCancel);
+}
+
+function onDragMove(e){
+  if (drag.pointerId !== null && e.pointerId !== drag.pointerId) return;
+  if (!drag.active){
+    const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+    if (dx * dx + dy * dy < 36) return; // 6px 阈值，区分点击与拖动
+    drag.active = true;
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    const rect = drag.el.getBoundingClientRect();
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    ghost.style.background = drag.color;
+    ghost.style.borderRadius = drag.source.kind === 'pool' ? '11px' : '8px';
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    drag.el.classList.add('dragging');
+    document.body.classList.add('is-dragging');
+  }
+  e.preventDefault();
+  drag.ghost.style.left = e.clientX + 'px';
+  drag.ghost.style.top  = e.clientY + 'px';
+
+  clearDragTargets();
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if (!under){ drag.target = null; return; }
+  const cellEl = under.closest('.s-cell');
+  const poolEl = under.closest('.pool');
+  if (cellEl && !cellEl.classList.contains('anchor')){
+    const idx = +cellEl.dataset.index;
+    if (drag.source.kind === 'cell' && idx === drag.source.index){ drag.target = null; return; }
+    cellEl.classList.add('drop-target');
+    drag.target = { kind:'cell', index: idx };
+  } else if (poolEl && drag.source.kind === 'cell'){
+    poolEl.classList.add('drop-pool');
+    drag.target = { kind:'pool' };
+  } else {
+    drag.target = null;
+  }
+}
+
+function onDragEnd(){
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', onDragEnd);
+  window.removeEventListener('pointercancel', onDragCancel);
+  const wasActive = drag.active;
+  const source = drag.source;
+  const target = drag.target;
+  endDragVisual();
+  drag.pointerId = null;
+  drag.active = false;
+  drag.source = null;
+  if (!wasActive) return; // 未达阈值：交由 click 处理
+
+  // 抑制拖动结束时浏览器派发的 click
+  drag.suppressClick = true;
+  setTimeout(() => { drag.suppressClick = false; }, 0);
+
+  if (source.kind === 'pool' && target && target.kind === 'cell'){
+    placeChipOnCell(target.index, source.chipId);
+  } else if (source.kind === 'cell' && target){
+    if (target.kind === 'cell') moveChipBetweenCells(source.index, target.index);
+    else if (target.kind === 'pool') takeBackCell(source.index);
+  }
+}
+
+function onDragCancel(){
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', onDragEnd);
+  window.removeEventListener('pointercancel', onDragCancel);
+  endDragVisual();
+  drag.pointerId = null;
+  drag.active = false;
+  drag.source = null;
+}
+
 /* ---------- 跳过 / 下一题 ---------- */
 function nextSortLevel(){
   clearSortTimer();
@@ -1441,16 +1725,21 @@ $('toggleLevels').addEventListener('click', () => {
 });
 
 $('sortShape').addEventListener('click', e => {
+  if (drag.suppressClick) return;
   const cellEl = e.target.closest('.s-cell');
   if (!cellEl) return;
   onSortCellClick(+cellEl.dataset.index);
 });
 
 $('sortPool').addEventListener('click', e => {
+  if (drag.suppressClick) return;
   const chipEl = e.target.closest('.pool-chip');
   if (!chipEl) return;
   onSortChipClick(chipEl.dataset.id);
 });
+
+$('sortShape').addEventListener('pointerdown', onSortPointerDown);
+$('sortPool').addEventListener('pointerdown', onSortPointerDown);
 
 $('sortReset').addEventListener('click', () => {
   clearSortTimer();
@@ -1470,9 +1759,46 @@ $('sortSkip').addEventListener('click', () => {
 
 $('testRetry').addEventListener('click', resetTest);
 
-/* 启动 */
-resetTest();
-startSortLevel();
+/* ---------- 恢复本地存档 ---------- */
+function clampInt(v, lo, hi){
+  return Number.isInteger(v) ? Math.max(lo, Math.min(hi, v)) : lo;
+}
+
+function applySave(){
+  const t = saveData.test;
+  testState.level = clampInt(t.level, 0, TEST_LEVELS.length - 1);
+  testState.score = Math.max(0, Number(t.score) || 0);
+  testState.passed = Array.isArray(t.passed) ? t.passed.slice(0, TEST_LEVELS.length) : [];
+  testState.finished = !!t.finished;
+  testState.cur = (t.cur && typeof t.cur === 'object') ? t.cur : null;
+
+  const s = saveData.sort;
+  ['easy', 'medium', 'hard'].forEach(d => {
+    if (s.pos && Number.isInteger(s.pos[d])) sortPos[d] = clampInt(s.pos[d], 0, SORT_TOTAL - 1);
+    if (s.progress && Array.isArray(s.progress[d])){
+      sortProgress[d] = new Set(s.progress[d].filter(i => Number.isInteger(i) && i >= 0 && i < SORT_TOTAL));
+    }
+  });
+  if (['easy', 'medium', 'hard'].includes(s.diff)) sortState.diff = s.diff;
+  sortState.level = sortPos[sortState.diff];
+  const bd = s.boards && s.boards[sortState.diff];
+  sortBoards[sortState.diff] = (bd && typeof bd === 'object') ? bd : null;
+
+  document.querySelectorAll('.diff-tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.diff === sortState.diff);
+  });
+}
+
+/* 启动：先恢复存档，再渲染 */
+applySave();
+if (testState.finished){
+  showTestResult();
+} else {
+  $('testResult').hidden = true;
+  $('testPlay').hidden = false;
+  renderTestLevel(testState.cur);
+}
+startSortLevel(true);
 </script>
 </body>
 </html>
