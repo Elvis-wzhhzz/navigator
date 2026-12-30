@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>纁玄・Twilight Hue</title>
+<style>
+  :root{
+    /* 暮色暗房 · 中性深炭为辨色基准，纁色暮铜作点缀 */
+    --bg:#100f12;
+    --surface:#1a191e;
+    --surface-2:#222127;
+    --surface-3:#2b2a31;
+    --text:#f2ede7;
+    --text-2:#b9b2a9;
+    --muted:#868079;
+    --line:rgba(255,255,255,.075);
+    --line-strong:rgba(255,255,255,.13);
+    --accent:#d89b6a;
+    --accent-hi:#ecc09a;
+    --accent-soft:rgba(216,155,106,.14);
+    --accent-glow:rgba(216,155,106,.28);
+    --ok:#7cc79f;
+    --ok-soft:rgba(124,199,159,.14);
+    --bad:#e07b6b;
+    --bad-soft:rgba(224,123,107,.16);
+    --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",sans-serif;
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(900px 520px at 50% -160px, rgba(216,155,106,.11), transparent 70%),
+      radial-gradient(700px 420px at 50% 115%, rgba(120,96,150,.06), transparent 70%),
+      var(--bg);
+    background-attachment:fixed;
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.6;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:44px 16px 72px;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    overscroll-behavior-y:none;
+  }
+  button{font:inherit; color:inherit;}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
+
+  /* ---------- header ---------- */
+  .site-header{
+    text-align:center;
+    margin-bottom:30px;
+    width:100%;
+    max-width:600px;
+    animation:fadeUp .7s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .site-header .sub{
+    margin:0 0 12px;
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:.46em;
+    color:var(--accent);
+    text-indent:.46em;
+    opacity:.9;
+  }
+  .site-header h1{
+    margin:0;
+    font-family:var(--serif);
+    font-size:34px;
+    font-weight:600;
+    letter-spacing:.20em;
+    text-indent:.20em;
+    line-height:1.25;
+    color:var(--text);
+  }
+  .site-header h1 .sep{
+    color:var(--accent);
+    font-weight:400;
+    margin:0 6px;
+    font-size:24px;
+    vertical-align:2px;
+  }
+  .site-header h1 em{
+    font-style:normal;
+    font-family:var(--sans);
+    font-weight:300;
+    font-size:13px;
+    letter-spacing:.28em;
+    text-indent:0;
+    color:var(--muted);
+    vertical-align:3px;
+  }
+  .site-header::after{
+    content:'';
+    display:block;
+    width:56px;
+    height:1px;
+    margin:20px auto 0;
+    background:linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity:.75;
+  }
+
+  /* ---------- tabs ---------- */
+  .tabs{
+    display:flex;
+    gap:4px;
+    background:rgba(255,255,255,.04);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:4px;
+    margin-bottom:26px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.03);
+    animation:fadeUp .7s .08s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .tab{
+    border:0; background:transparent;
+    padding:10px 24px;
+    border-radius:10px;
+    font-size:13.5px;
+    letter-spacing:.05em;
+    color:var(--muted);
+    cursor:pointer;
+    transition:background .22s, color .22s, box-shadow .22s;
+    white-space:nowrap;
+  }
+  .tab:hover{color:var(--text-2);}
+  .tab.active{
+    background:linear-gradient(180deg, var(--surface-3), var(--surface-2));
+    color:var(--text);
+    box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 4px 14px -6px rgba(0,0,0,.7);
+  }
+
+  /* ---------- views ---------- */
+  .view{display:none; width:100%; max-width:600px;}
+  .view.active{display:block; animation:fadeUp .45s cubic-bezier(.2,.8,.2,1) both;}
+  [hidden]{display:none !important;}
+
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,.025), transparent 120px), var(--surface);
+    border:1px solid var(--line);
+    border-radius:22px;
+    padding:26px 26px 28px;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.06),
+      0 1px 2px rgba(0,0,0,.4),
+      0 24px 60px -24px rgba(0,0,0,.85);
+  }
+
+  .head-row{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:13px; color:var(--muted);
+    margin-bottom:20px;
+    letter-spacing:.05em;
+    gap:12px;
+  }
+  .head-row .value{
+    color:var(--accent-hi);
+    font-variant-numeric:tabular-nums;
+    font-weight:500;
+  }
+  .head-right{
+    display:flex; align-items:center; gap:14px;
+    flex-shrink:0;
+  }
+
+  /* ---------- dots ---------- */
+  .dots{display:flex; gap:6px; justify-content:center; margin-bottom:22px;}
+  .dots i{
+    display:block; width:6px; height:6px; border-radius:50%;
+    background:rgba(255,255,255,.14);
+    transition:background .25s, transform .25s, box-shadow .25s;
+  }
+  .dots i.done{background:var(--accent); opacity:.55;}
+  .dots i.cur{
+    background:var(--accent-hi);
+    transform:scale(1.5);
+    box-shadow:0 0 12px var(--accent-glow);
+  }
+
+  /* ---------- sensitivity test grid ---------- */
+  .grid-wrap{display:flex; justify-content:center;}
+  .color-grid{
+    display:grid;
+    grid-template-columns:repeat(var(--n,2), 1fr);
+    width:min(400px, 78vw);
+    aspect-ratio:1 / 1;
+    gap:6px;
+    padding:6px;
+    border-radius:16px;
+    background:rgba(0,0,0,.32);
+    border:1px solid var(--line);
+    box-shadow:inset 0 2px 10px rgba(0,0,0,.45);
+  }
+  .cell{
+    border:0; padding:0; cursor:pointer;
+    border-radius:6px;
+    transition:transform .14s ease, box-shadow .18s ease, filter .18s ease;
+    position:relative;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.28);
+  }
+  .cell:hover{filter:brightness(1.05); transform:translateY(-1px);}
+  .cell:active{transform:scale(.96);}
+  .cell.bad{
+    box-shadow:0 0 0 3px var(--bad), 0 0 18px rgba(224,123,107,.45);
+    animation:shake .4s ease;
+    z-index:2;
+  }
+  .cell.ok{
+    box-shadow:0 0 0 3px var(--ok), 0 0 20px rgba(124,199,159,.45);
+    z-index:2;
+  }
+  .cell.reveal{
+    box-shadow:0 0 0 3px var(--accent);
+    animation:pulse 1.1s ease-in-out infinite;
+    z-index:2;
+  }
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    20%{transform:translateX(-4px);}
+    40%{transform:translateX(4px);}
+    60%{transform:translateX(-3px);}
+    80%{transform:translateX(3px);}
+  }
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 0 3px rgba(216,155,106,.95), 0 0 22px rgba(216,155,106,.45);}
+    50%{box-shadow:0 0 0 3px rgba(216,155,106,.22), 0 0 6px rgba(216,155,106,.1);}
+  }
+
+  .hint{
+    text-align:center;
+    font-size:13px;
+    color:var(--muted);
+    margin:22px 0 0;
+    min-height:22px;
+    letter-spacing:.05em;
+    transition:color .2s;
+  }
+  .hint.ok{color:var(--ok);}
+  .hint.bad{color:var(--bad);}
+
+  /* ---------- result ---------- */
+  .result{text-align:center; padding:10px 0 6px;}
+  .result-grade{
+    font-family:var(--serif);
+    font-size:40px;
+    font-weight:600;
+    letter-spacing:.24em;
+    text-indent:.24em;
+    background:linear-gradient(135deg, var(--accent-hi), var(--accent) 55%, #b8794d);
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+    margin-bottom:10px;
+  }
+  .result-score{
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:.14em;
+    margin-bottom:22px;
+  }
+  .result-score span{
+    font-size:34px;
+    color:var(--text);
+    font-weight:600;
+    font-family:var(--serif);
+    font-variant-numeric:tabular-nums;
+    margin-right:3px;
+    letter-spacing:0;
+  }
+  .result-bar{
+    height:6px; border-radius:99px;
+    background:rgba(255,255,255,.08);
+    overflow:hidden; margin-bottom:26px;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.4);
+  }
+  .result-bar i{
+    display:block; height:100%; width:0;
+    border-radius:99px;
+    background:linear-gradient(90deg, #a96a44, var(--accent), var(--accent-hi));
+    box-shadow:0 0 12px var(--accent-glow);
+    transition:width 1s cubic-bezier(.2,.8,.2,1);
+  }
+  .result-desc{
+    font-size:14px; color:var(--text-2); line-height:2;
+    margin:0 0 24px; text-align:left;
+    padding:16px 18px;
+    background:rgba(255,255,255,.03);
+    border:1px solid var(--line);
+    border-left:2px solid var(--accent);
+    border-radius:0 12px 12px 0;
+  }
+  .result-extra{
+    display:block;
+    width:max-content;
+    max-width:100%;
+    font-size:12px;
+    color:var(--accent-hi);
+    background:var(--accent-soft);
+    border:1px solid rgba(216,155,106,.22);
+    padding:5px 14px;
+    border-radius:99px;
+    letter-spacing:.06em;
+    margin:0 auto 24px;
+    font-variant-numeric:tabular-nums;
+  }
+  .result-extra:empty{display:none;}
+
+  /* ---------- sort game ---------- */
+  .diff-tabs{
+    display:flex;
+    gap:4px;
+    padding:4px;
+    background:rgba(255,255,255,.035);
+    border:1px solid var(--line);
+    border-radius:99px;
+    margin:0 auto 24px;
+    width:max-content;
+    max-width:100%;
+  }
+  .diff-tab{
+    border:0; background:transparent;
+    padding:7px 26px; border-radius:99px;
+    font-size:13px; color:var(--muted); cursor:pointer;
+    transition:background .2s, color .2s, box-shadow .2s;
+    letter-spacing:.1em;
+  }
+  .diff-tab:hover{color:var(--text-2);}
+  .diff-tab.active{
+    background:linear-gradient(180deg, var(--accent), #c28455);
+    color:#1a1410;
+    font-weight:600;
+    box-shadow:0 2px 12px -3px var(--accent-glow);
+  }
+
+  .link-btn{
+    border:0;
+    background:transparent;
+    color:var(--accent);
+    font-size:12.5px;
+    cursor:pointer;
+    padding:3px 2px;
+    letter-spacing:.08em;
+    border-bottom:1px solid transparent;
+    transition:border-color .18s, color .18s;
+    flex-shrink:0;
+  }
+  .link-btn:hover{border-bottom-color:var(--accent); color:var(--accent-hi);}
+
+  /* 选关面板 */
+  .level-panel{
+    margin:-4px 0 20px;
+    padding:14px;
+    background:rgba(0,0,0,.28);
+    border:1px solid var(--line);
+    border-radius:14px;
+    box-shadow:inset 0 2px 8px rgba(0,0,0,.3);
+  }
+  .level-grid{
+    display:grid;
+    grid-template-columns:repeat(6, 1fr);
+    gap:7px;
+    max-height:230px;
+    overflow:auto;
+    padding-right:3px;
+  }
+  .level-grid::-webkit-scrollbar{width:5px;}
+  .level-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14); border-radius:99px;}
+  .level-btn{
+    border:1px solid var(--line);
+    height:36px;
+    border-radius:9px;
+    background:var(--surface-2);
+    color:var(--muted);
+    font-size:12.5px;
+    cursor:pointer;
+    font-variant-numeric:tabular-nums;
+    transition:background .16s, color .16s, box-shadow .16s, transform .12s, border-color .16s;
+  }
+  .level-btn:hover{background:var(--surface-3); color:var(--text); border-color:var(--line-strong);}
+  .level-btn:active{transform:scale(.95);}
+  .level-btn.done{
+    background:var(--ok-soft);
+    color:var(--ok);
+    border-color:rgba(124,199,159,.28);
+  }
+  .level-btn.current{
+    background:var(--accent-soft);
+    color:var(--accent-hi);
+    border-color:var(--accent);
+    box-shadow:0 0 0 1px var(--accent), 0 0 14px -3px var(--accent-glow);
+    font-weight:600;
+  }
+
+  /* 二维形状网格 */
+  .shape-grid{
+    display:grid;
+    gap:6px;
+    width:100%;
+    max-width:420px;
+    margin:0 auto;
+    justify-content:center;
+    align-content:center;
+    padding:14px;
+    border-radius:16px;
+    background:rgba(0,0,0,.30);
+    border:1px solid var(--line);
+    box-shadow:inset 0 2px 12px rgba(0,0,0,.45);
+  }
+  .s-cell{
+    aspect-ratio:1 / 1;
+    border:0; padding:0;
+    border-radius:8px;
+    cursor:pointer;
+    position:relative;
+    background:rgba(255,255,255,.045);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 2px 5px rgba(0,0,0,.25);
+    transition:background-color .22s ease, box-shadow .18s ease, transform .12s ease, filter .18s ease;
+  }
+  .s-cell.empty:hover{background:rgba(255,255,255,.09);}
+  .s-cell.empty:active{transform:scale(.95);}
+  .s-cell.anchor{
+    cursor:default;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 2px 6px rgba(0,0,0,.3);
+    background:transparent;
+  }
+  .s-cell.filled:not(.anchor){
+    cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 2px 6px rgba(0,0,0,.32);
+  }
+  .s-cell.filled:not(.anchor):hover{filter:brightness(1.07); transform:translateY(-1px);}
+  .s-cell.anchor::after{
+    content:'';
+    position:absolute; left:50%; top:50%;
+    width:5px; height:5px; margin:-2.5px 0 0 -2.5px;
+    border-radius:50%;
+    background:rgba(255,255,255,.95);
+    box-shadow:0 0 0 2px rgba(0,0,0,.28);
+  }
+  .s-cell.selected{
+    box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--accent), 0 0 16px var(--accent-glow);
+    z-index:2;
+  }
+
+  .pool{
+    display:flex; flex-wrap:wrap; gap:9px;
+    justify-content:center;
+    margin-top:24px;
+    min-height:54px;
+    padding:12px 14px;
+    border-radius:14px;
+    background:rgba(255,255,255,.025);
+    border:1px solid var(--line);
+  }
+  .pool-chip{
+    width:44px; height:44px;
+    border:0; padding:0;
+    border-radius:11px;
+    cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 3px 8px rgba(0,0,0,.35);
+    transition:transform .16s ease, box-shadow .16s ease, filter .16s ease;
+  }
+  .pool-chip:hover{transform:translateY(-3px); filter:brightness(1.06);}
+  .pool-chip:active{transform:translateY(0) scale(.95);}
+  .pool-chip.selected{
+    box-shadow:0 0 0 2px var(--surface), 0 0 0 4px var(--accent), 0 0 18px var(--accent-glow);
+    transform:translateY(-3px);
+  }
+
+  .sort-actions{
+    display:flex; gap:12px; justify-content:center;
+    margin-top:24px;
+  }
+  .btn{
+    border:1px solid var(--line);
+    border-radius:11px;
+    padding:10px 24px;
+    font-size:13.5px; letter-spacing:.08em;
+    cursor:pointer;
+    background:var(--surface-2); color:var(--text-2);
+    transition:background .18s, color .18s, border-color .18s, transform .12s, box-shadow .18s;
+  }
+  .btn:hover{background:var(--surface-3); color:var(--text); border-color:var(--line-strong);}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{
+    background:linear-gradient(180deg, var(--accent), #c28355);
+    border-color:transparent;
+    color:#1a1410;
+    font-weight:600;
+    padding:12px 34px;
+    box-shadow:0 6px 22px -8px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .btn.primary:hover{background:linear-gradient(180deg, var(--accent-hi), var(--accent)); box-shadow:0 8px 26px -8px var(--accent-glow);}
+  .btn.ghost{background:transparent; color:var(--muted); border-color:var(--line-strong);}
+  .btn.ghost:hover{color:var(--text); background:rgba(255,255,255,.05);}
+
+  @keyframes fadeUp{
+    from{opacity:0; transform:translateY(14px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  @media (max-width:420px){
+    body{padding:30px 12px 56px;}
+    .panel{padding:20px 16px 22px; border-radius:18px;}
+    .color-grid{width:min(400px, 84vw);}
+    .pool-chip{width:39px; height:39px;}
+    .tab{padding:9px 15px; font-size:13px;}
+    .site-header h1{font-size:27px;}
+    .site-header h1 em{font-size:11px; letter-spacing:.2em;}
+    .result-grade{font-size:34px;}
+    .level-grid{grid-template-columns:repeat(5, 1fr);}
+    .diff-tab{padding:7px 18px;}
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <p class="sub">COLOR PERCEPTION</p>
+  <h1>纁玄<span class="sep">・</span><em>Twilight Hue</em></h1>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-view="test">色彩敏感度测试</button>
+  <button class="tab" data-view="sort">色块复原</button>
+</nav>
+
+<main style="width:100%; display:flex; justify-content:center;">
+
+  <!-- ============ VIEW 1 : SENSITIVITY TEST ============ -->
+  <section id="view-test" class="view active">
+    <div class="panel">
+      <div id="testPlay">
+        <div class="dots" id="testDots"></div>
+        <div class="head-row">
+          <span id="testLevelLabel">第 1 / 12 关</span>
+          <span class="value" id="testScoreLabel">0 分</span>
+        </div>
+        <div class="grid-wrap">
+          <div class="color-grid" id="colorGrid"></div>
+        </div>
+        <p class="hint" id="testHint">找出颜色略微不同的那一格</p>
+      </div>
+
+      <div id="testResult" class="result" hidden>
+        <div class="result-grade" id="resGrade">—</div>
+        <div class="result-score"><span id="resScore">0</span>/ 12000</div>
+        <div class="result-bar"><i id="resBar"></i></div>
+        <p class="result-desc" id="resDesc"></p>
+        <p class="result-extra" id="resExtra"></p>
+        <button class="btn primary" id="testRetry">重新测试</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VIEW 2 : COLOR SORT ============ -->
+  <section id="view-sort" class="view">
+    <div class="panel">
+      <div class="diff-tabs">
+        <button class="diff-tab active" data-diff="easy">简单</button>
+        <button class="diff-tab" data-diff="medium">中等</button>
+        <button class="diff-tab" data-diff="hard">困难</button>
+      </div>
+
+      <div class="head-row">
+        <span id="sortLevelLabel">第 1 / 30 题</span>
+        <span class="head-right">
+          <span class="value" id="sortStatus"></span>
+          <button class="link-btn" id="toggleLevels">选关</button>
+        </span>
+      </div>
+
+      <div class="level-panel" id="levelPanel" hidden>
+        <div class="level-grid" id="levelGrid"></div>
+      </div>
+
+      <div class="shape-grid" id="sortShape"></div>
+
+      <p class="hint" id="sortHint">从下方选择色块，填入上方空位，使整块图形自然渐变</p>
+
+      <div class="pool" id="sortPool"></div>
+
+      <div class="sort-actions">
+        <button class="btn ghost" id="sortReset">重来</button>
+        <button class="btn ghost" id="sortSkip">跳过</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+/* ============================================================
+   0. 基础工具
+   ============================================================ */
+const $ = id => document.getElementById(id);
+
+/* ---------- OKLab / OKLCH → sRGB ---------- */
+function oklabToHex(L, a, b){
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+
+  const l = l_ * l_ * l_;
+  const m = m_ * m_ * m_;
+  const s = s_ * s_ * s_;
+
+  const r  =  4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const g  = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const bl = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+
+  const toByte = v => {
+    if (v <= 0.0031308) v = 12.92 * v;
+    else v = 1.055 * Math.pow(Math.max(v, 0), 1 / 2.4) - 0.055;
+    const n = Math.round(Math.max(0, Math.min(1, v)) * 255);
+    return n.toString(16).padStart(2, '0');
+  };
+  return '#' + toByte(r) + toByte(g) + toByte(bl);
+}
+
+function oklchToHex(L, C, h){
+  const rad = h * Math.PI / 180;
+  return oklabToHex(L, C * Math.cos(rad), C * Math.sin(rad));
+}
+
+/* ---------- 伪随机 ---------- */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle(arr, rng){
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/* ============================================================
+   1. 色彩敏感度测试（再次稍微降低难度）
+   ============================================================ */
+const TEST_LEVELS = [
+  { n: 2, delta: 0.1350 },
+  { n: 2, delta: 0.1100 },
+  { n: 3, delta: 0.0880 },
+  { n: 3, delta: 0.0710 },
+  { n: 3, delta: 0.0570 },
+  { n: 4, delta: 0.0460 },
+  { n: 4, delta: 0.0375 },
+  { n: 4, delta: 0.0305 },
+  { n: 5, delta: 0.0250 },
+  { n: 5, delta: 0.0205 },
+  { n: 5, delta: 0.0170 },
+  { n: 6, delta: 0.0140 },
+];
+const TEST_MAX_SCORE = TEST_LEVELS.length * 1000;
+
+const testState = {
+  level: 0,
+  score: 0,
+  errors: 0,
+  oddIndex: -1,
+  locked: false,
+  passed: [],
+};
+
+function setTestHint(text, cls){
+  const h = $('testHint');
+  h.textContent = text;
+  h.className = 'hint' + (cls ? ' ' + cls : '');
+}
+
+function updateTestHead(){
+  $('testLevelLabel').textContent =
+    `第 ${Math.min(testState.level + 1, TEST_LEVELS.length)} / ${TEST_LEVELS.length} 关`;
+  $('testScoreLabel').textContent = `${testState.score} 分`;
+
+  const dots = $('testDots');
+  dots.innerHTML = '';
+  TEST_LEVELS.forEach((_, i) => {
+    const d = document.createElement('i');
+    if (i < testState.level) d.className = 'done';
+    else if (i === testState.level) d.className = 'cur';
+    dots.appendChild(d);
+  });
+}
+
+function renderTestLevel(){
+  const lv = TEST_LEVELS[testState.level];
+  testState.errors = 0;
+  testState.locked = false;
+
+  const total = lv.n * lv.n;
+  testState.oddIndex = Math.floor(Math.random() * total);
+
+  // 基准色：明度略高、饱和度适中，色差更容易被察觉
+  const L = 0.60 + Math.random() * 0.15;
+  const C = 0.07 + Math.random() * 0.05;
+  const h = Math.random() * 360;
+
+  let sign = Math.random() < 0.5 ? 1 : -1;
+  if (L + sign * lv.delta > 0.90) sign = -1;
+  if (L + sign * lv.delta < 0.30) sign = 1;
+
+  const baseHex = oklchToHex(L, C, h);
+  const oddHex  = oklchToHex(L + sign * lv.delta, C, h);
+
+  const grid = $('colorGrid');
+  grid.innerHTML = '';
+  grid.style.setProperty('--n', lv.n);
+  grid.style.gap = lv.n <= 2 ? '11px' : lv.n <= 3 ? '9px' : lv.n <= 4 ? '7px' : '5px';
+
+  const radius = lv.n <= 2 ? '11px' : lv.n <= 3 ? '8px' : lv.n <= 4 ? '6px' : '5px';
+
+  for (let i = 0; i < total; i++){
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'cell';
+    cell.style.background = (i === testState.oddIndex) ? oddHex : baseHex;
+    cell.style.borderRadius = radius;
+    cell.addEventListener('click', () => onTestCellClick(i));
+    grid.appendChild(cell);
+  }
+
+  updateTestHead();
+  setTestHint('找出颜色略微不同的那一格');
+}
+
+function onTestCellClick(i){
+  if (testState.locked) return;
+  const grid = $('colorGrid');
+
+  if (i === testState.oddIndex){
+    testState.locked = true;
+    const pts = Math.max(0, 1000 - testState.errors * 200);
+    testState.score += pts;
+    testState.passed.push(pts);
+
+    grid.children[i].classList.add('ok');
+    setTestHint(`正确 · +${pts}`, 'ok');
+    updateTestHead();
+    setTimeout(nextTestLevel, 780);
+
+  } else {
+    testState.errors++;
+    const cell = grid.children[i];
+    cell.classList.add('bad');
+    setTimeout(() => cell.classList.remove('bad'), 430);
+
+    if (testState.errors >= 3){
+      testState.locked = true;
+      testState.passed.push(0);
+      grid.children[testState.oddIndex].classList.add('reveal');
+      setTestHint('本关未通过 · 答案已标出', 'bad');
+      setTimeout(nextTestLevel, 1500);
+    } else {
+      setTestHint(`再试一次（还剩 ${3 - testState.errors} 次机会）`, 'bad');
+    }
+  }
+}
+
+function nextTestLevel(){
+  testState.level++;
+  if (testState.level >= TEST_LEVELS.length){
+    showTestResult();
+  } else {
+    renderTestLevel();
+  }
+}
+
+function showTestResult(){
+  $('testPlay').hidden = true;
+  $('testResult').hidden = false;
+
+  const pct = testState.score / TEST_MAX_SCORE;
+
+  let grade, desc;
+  if (pct >= 0.92){
+    grade = '极敏';
+    desc = '你能分辨极细微的明度差异，几乎接近仪器级别。在你的眼里，世界不是一片颜色，而是无数层次。';
+  } else if (pct >= 0.82){
+    grade = '敏锐';
+    desc = '你对色彩的细微变化相当敏感。日常的配色、选色、辨色对你来说都轻而易举。';
+  } else if (pct >= 0.68){
+    grade = '良好';
+    desc = '具备不错的色彩感知力。稍加练习，就能进入「敏锐」的区间。';
+  } else if (pct >= 0.50){
+    grade = '普通';
+    desc = '能分辨明显的色差，但在接近的色阶上会有些吃力。多留意生活中的渐变层次。';
+  } else {
+    grade = '待练';
+    desc = '色彩敏感度还有较大的提升空间。多观察同一色系内的深浅变化，会有明显进步。';
+  }
+
+  $('resGrade').textContent = grade;
+  $('resScore').textContent = testState.score;
+  $('resDesc').textContent = desc;
+
+  let maxDelta = 0;
+  for (let i = 0; i < TEST_LEVELS.length; i++){
+    if (testState.passed[i] > 0) maxDelta = TEST_LEVELS[i].delta;
+  }
+  if (maxDelta > 0){
+    $('resExtra').textContent = `最小可辨明度差 ΔL ≈ ${maxDelta.toFixed(4)}`;
+  } else {
+    $('resExtra').textContent = '';
+  }
+
+  const bar = $('resBar');
+  bar.style.width = '0%';
+  requestAnimationFrame(() => {
+    setTimeout(() => { bar.style.width = (pct * 100).toFixed(1) + '%'; }, 60);
+  });
+}
+
+function resetTest(){
+  testState.level = 0;
+  testState.score = 0;
+  testState.passed = [];
+  $('testResult').hidden = true;
+  $('testPlay').hidden = false;
+  renderTestLevel();
+}
+
+/* ============================================================
+   2. 色块复原游戏（二维图形 + 选关 + 自由比对）
+   ============================================================ */
+const SORT_TOTAL = 30;
+
+const SORT_CFG = {
+  easy: {
+    gridSize: 6,
+    minCount: 8,  maxCount: 12,
+    branchMin: 0, branchMax: 2,
+    hueMin: 100,  hueMax: 160,
+    Lmin: 0.24,   Lmax: 0.34,
+    anchors: 4,
+  },
+  medium: {
+    gridSize: 7,
+    minCount: 12, maxCount: 17,
+    branchMin: 1, branchMax: 3,
+    hueMin: 65,   hueMax: 115,
+    Lmin: 0.18,   Lmax: 0.28,
+    anchors: 3,
+  },
+  hard: {
+    gridSize: 8,
+    minCount: 17, maxCount: 24,
+    branchMin: 2, branchMax: 5,
+    hueMin: 40,   hueMax: 80,
+    Lmin: 0.12,   Lmax: 0.20,
+    anchors: 2,
+  },
+};
+
+const SORT_SEEDS = {
+  easy:   Array.from({ length: SORT_TOTAL }, (_, i) => 1000 + i * 37),
+  medium: Array.from({ length: SORT_TOTAL }, (_, i) => 5000 + i * 41),
+  hard:   Array.from({ length: SORT_TOTAL }, (_, i) => 9000 + i * 43),
+};
+
+const sortProgress = {
+  easy: new Set(),
+  medium: new Set(),
+  hard: new Set(),
+};
+
+const sortPos = { easy: 0, medium: 0, hard: 0 };
+
+const sortState = {
+  diff: 'easy',
+  level: 0,
+  puzzle: null,
+  selectedChip: null,
+  selectedSlot: null,
+  busy: false,
+  timer: null,
+};
+
+/* ---------- 生成随机连通形状 ---------- */
+function buildShape(count, branchLimit, gridSize, diff, rng){
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  const key = (r,c) => r + ',' + c;
+
+  for (let attempt = 0; attempt < 150; attempt++){
+    const startR = Math.floor(gridSize / 2) + Math.floor(rng() * 3) - 1;
+    const startC = Math.floor(gridSize / 2) + Math.floor(rng() * 3) - 1;
+    if (startR < 0 || startR >= gridSize || startC < 0 || startC >= gridSize) continue;
+
+    const cells = [{ r: startR, c: startC, parentIndex: -1 }];
+    const occ = new Set([key(startR, startC)]);
+    let lastDir = dirs[Math.floor(rng() * 4)];
+    let branchCount = 0;
+
+    function getOpts(srcIdx){
+      const src = cells[srcIdx];
+      const opts = [];
+      for (const [dr, dc] of dirs){
+        const nr = src.r + dr;
+        const nc = src.c + dc;
+        if (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize && !occ.has(key(nr, nc))){
+          opts.push({ r: nr, c: nc, dr, dc, parentIndex: srcIdx });
+        }
+      }
+      return opts;
+    }
+
+    while (cells.length < count){
+      const lastIdx = cells.length - 1;
+      const lastOpts = getOpts(lastIdx);
+      let chosen = null;
+
+      const preferLast = lastOpts.length && (diff === 'easy' ? rng() < 0.90 : rng() < 0.55);
+
+      if (preferLast){
+        const straight = lastOpts.find(o => o.dr === lastDir[0] && o.dc === lastDir[1]);
+        if (straight && rng() < 0.70){
+          chosen = straight;
+        } else {
+          chosen = lastOpts[Math.floor(rng() * lastOpts.length)];
+        }
+      } else {
+        let all = [];
+        for (let i = 0; i < cells.length; i++){
+          const opts = getOpts(i);
+          for (const o of opts) all.push(o);
+        }
+        if (all.length === 0) break;
+
+        let pool = all;
+        if (branchCount < branchLimit){
+          const nonLast = all.filter(o => o.parentIndex !== lastIdx);
+          if (nonLast.length) pool = nonLast;
+        } else {
+          if (lastOpts.length){
+            pool = lastOpts;
+          } else {
+            break;
+          }
+        }
+
+        chosen = pool[Math.floor(rng() * pool.length)];
+        if (chosen.parentIndex !== lastIdx){
+          branchCount++;
+          if (branchCount > branchLimit){
+            if (lastOpts.length){
+              chosen = lastOpts[Math.floor(rng() * lastOpts.length)];
+              branchCount--;
+            } else {
+              break;
+            }
+          }
+        }
+      }
+
+      if (!chosen) break;
+
+      cells.push({ r: chosen.r, c: chosen.c, parentIndex: chosen.parentIndex });
+      occ.add(key(chosen.r, chosen.c));
+      lastDir = [chosen.dr, chosen.dc];
+    }
+
+    if (cells.length === count){
+      const minR = Math.min(...cells.map(c => c.r));
+      const maxR = Math.max(...cells.map(c => c.r));
+      const minC = Math.min(...cells.map(c => c.c));
+      const maxC = Math.max(...cells.map(c => c.c));
+
+      return {
+        cells: cells.map((c, i) => ({
+          r: c.r - minR,
+          c: c.c - minC,
+          index: i,
+          parentIndex: c.parentIndex,
+        })),
+        cols: maxC - minC + 1,
+        rows: maxR - minR + 1,
+      };
+    }
+  }
+
+  /* 兜底：蛇形路径，保证连通 */
+  const arr = [];
+  for (let i = 0; i < count; i++){
+    const row = Math.floor(i / gridSize);
+    const colRaw = i % gridSize;
+    const col = row % 2 === 0 ? colRaw : (gridSize - 1 - colRaw);
+    arr.push({ r: row, c: col, parentIndex: i - 1 });
+  }
+  const minR = Math.min(...arr.map(c => c.r));
+  const maxR = Math.max(...arr.map(c => c.r));
+  const minC = Math.min(...arr.map(c => c.c));
+  const maxC = Math.max(...arr.map(c => c.c));
+  return {
+    cells: arr.map((c, i) => ({
+      r: c.r - minR,
+      c: c.c - minC,
+      index: i,
+      parentIndex: c.parentIndex,
+    })),
+    cols: maxC - minC + 1,
+    rows: maxR - minR + 1,
+  };
+}
+
+/* ---------- 生成一道题 ---------- */
+function makePuzzle(diff, level){
+  const cfg = SORT_CFG[diff];
+  const rng = mulberry32(SORT_SEEDS[diff][level]);
+
+  const t = level / (SORT_TOTAL - 1);
+  const count = Math.round(cfg.minCount + (cfg.maxCount - cfg.minCount) * t);
+  const branchLimit = Math.round(cfg.branchMin + (cfg.branchMax - cfg.branchMin) * t);
+
+  const shape = buildShape(count, branchLimit, cfg.gridSize, diff, rng);
+
+  /* 颜色序列 */
+  const hueSpan = cfg.hueMin + rng() * (cfg.hueMax - cfg.hueMin);
+  const Lspan = cfg.Lmin + rng() * (cfg.Lmax - cfg.Lmin);
+
+  const h0 = rng() * 360;
+  const dirH = rng() < 0.5 ? 1 : -1;
+  const h1 = h0 + dirH * hueSpan;
+
+  const L0 = 0.52 + rng() * 0.12;
+  let dirL = rng() < 0.5 ? 1 : -1;
+  let L1 = L0 + dirL * Lspan;
+  if (L1 > 0.84){ dirL = -1; L1 = L0 - Lspan; }
+  if (L1 < 0.28){ dirL = 1; L1 = L0 + Lspan; }
+  L1 = Math.max(0.28, Math.min(0.84, L1));
+
+  const C0 = 0.085 + rng() * 0.05;
+  const C1 = 0.085 + rng() * 0.05;
+
+  let targets = [];
+  for (let tries = 0; tries < 8; tries++){
+    targets = [];
+    for (let i = 0; i < count; i++){
+      const u = i / (count - 1);
+      targets.push(oklchToHex(
+        L0 + (L1 - L0) * u,
+        C0 + (C1 - C0) * u,
+        h0 + (h1 - h0) * u
+      ));
+    }
+    if (new Set(targets).size === count) break;
+  }
+
+  /* 锚点 */
+  const anchorSet = new Set([0, count - 1]);
+  const desired = Math.min(cfg.anchors, count);
+  let guard = 0;
+  while (anchorSet.size < desired && guard < 100){
+    anchorSet.add(Math.floor(rng() * count));
+    guard++;
+  }
+
+  /* 组装格子 */
+  const cells = shape.cells.map((sh, i) => {
+    const locked = anchorSet.has(i);
+    return {
+      r: sh.r,
+      c: sh.c,
+      index: i,
+      targetColor: targets[i],
+      locked,
+      chip: null,
+    };
+  });
+
+  /* 候选池 */
+  const pool = [];
+  for (let i = 0; i < count; i++){
+    if (!anchorSet.has(i)){
+      pool.push({
+        id: 'c' + i,
+        color: targets[i],
+        targetIndex: i,
+      });
+    }
+  }
+  shuffle(pool, rng);
+
+  return {
+    cells,
+    cols: shape.cols,
+    rows: shape.rows,
+    pool,
+    count,
+    anchors: anchorSet.size,
+  };
+}
+
+/* ---------- 状态辅助 ---------- */
+function clearSortTimer(){
+  if (sortState.timer){
+    clearTimeout(sortState.timer);
+    sortState.timer = null;
+  }
+}
+
+function isBoardFull(p){
+  return p.cells.every(c => c.locked || c.chip);
+}
+
+function countWrong(p){
+  return p.cells.filter(c => !c.locked && c.chip && c.chip.targetIndex !== c.index).length;
+}
+
+function updateSortHead(){
+  $('sortLevelLabel').textContent = `第 ${sortState.level + 1} / ${SORT_TOTAL} 题`;
+}
+
+/* ---------- 选关面板 ---------- */
+function renderLevelPanel(){
+  const grid = $('levelGrid');
+  grid.innerHTML = '';
+
+  for (let i = 0; i < SORT_TOTAL; i++){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'level-btn';
+    if (sortProgress[sortState.diff].has(i)) b.classList.add('done');
+    if (i === sortState.level) b.classList.add('current');
+    b.textContent = i + 1;
+
+    b.addEventListener('click', () => {
+      clearSortTimer();
+      sortState.busy = false;
+      sortState.selectedChip = null;
+      sortState.selectedSlot = null;
+      sortState.level = i;
+      sortPos[sortState.diff] = i;
+      $('levelPanel').hidden = true;
+      $('toggleLevels').textContent = '选关';
+      startSortLevel();
+    });
+
+    grid.appendChild(b);
+  }
+}
+
+/* ---------- 渲染 ---------- */
+function renderSort(){
+  const p = sortState.puzzle;
+  if (!p) return;
+
+  const shapeEl = $('sortShape');
+  shapeEl.innerHTML = '';
+  shapeEl.style.gridTemplateColumns = `repeat(${p.cols}, 1fr)`;
+  shapeEl.style.gridTemplateRows = `repeat(${p.rows}, auto)`;
+
+  p.cells.forEach(cell => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 's-cell';
+    b.dataset.index = cell.index;
+    b.style.gridRow = cell.r + 1;
+    b.style.gridColumn = cell.c + 1;
+
+    if (cell.locked){
+      b.classList.add('anchor', 'filled');
+      b.style.background = cell.targetColor;
+    } else if (cell.chip){
+      b.classList.add('filled');
+      b.style.background = cell.chip.color;
+    } else {
+      b.classList.add('empty');
+      if (sortState.selectedSlot === cell.index) b.classList.add('selected');
+    }
+    shapeEl.appendChild(b);
+  });
+
+  const poolEl = $('sortPool');
+  poolEl.innerHTML = '';
+  p.pool.forEach(chip => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pool-chip' + (sortState.selectedChip === chip.id ? ' selected' : '');
+    b.dataset.id = chip.id;
+    b.style.background = chip.color;
+    poolEl.appendChild(b);
+  });
+
+  $('sortStatus').textContent = p.pool.length === 0 ? '已填满' : `剩余 ${p.pool.length} 块`;
+}
+
+/* ---------- 提示文字 ---------- */
+function refreshSortHint(){
+  if (sortState.busy) return;
+  const p = sortState.puzzle;
+  if (!p) return;
+
+  const h = $('sortHint');
+
+  if (isBoardFull(p)){
+    const wrong = countWrong(p);
+    if (wrong === 0){
+      h.textContent = '完成 ✓';
+      h.className = 'hint ok';
+    } else {
+      h.textContent = `还有 ${wrong} 个色块不正确，点击已放置的色块可取出调整`;
+      h.className = 'hint bad';
+    }
+    return;
+  }
+
+  if (sortState.selectedChip){
+    h.textContent = '点击上方空位放置色块';
+    h.className = 'hint';
+  } else if (sortState.selectedSlot !== null){
+    h.textContent = '点击下方色块填入所选空位';
+    h.className = 'hint';
+  } else {
+    h.textContent = '从下方选择色块，填入上方空位，使整块图形自然渐变';
+    h.className = 'hint';
+  }
+}
+
+/* ---------- 填充检查 ---------- */
+function checkBoard(){
+  const p = sortState.puzzle;
+  if (!p) return;
+
+  if (!isBoardFull(p)){
+    refreshSortHint();
+    return;
+  }
+
+  const wrong = countWrong(p);
+  if (wrong === 0){
+    sortState.busy = true;
+    const h = $('sortHint');
+    h.textContent = '完成 ✓';
+    h.className = 'hint ok';
+    $('sortStatus').textContent = '完成 ✓';
+
+    sortProgress[sortState.diff].add(sortState.level);
+    if (!$('levelPanel').hidden) renderLevelPanel();
+
+    if (sortState.level < SORT_TOTAL - 1){
+      clearSortTimer();
+      sortState.timer = setTimeout(() => {
+        sortState.timer = null;
+        sortState.level++;
+        sortPos[sortState.diff] = sortState.level;
+        startSortLevel();
+      }, 1000);
+    } else {
+      h.textContent = '全部完成！可选择其他关卡，或重玩本题';
+      h.className = 'hint ok';
+    }
+    return;
+  }
+
+  refreshSortHint();
+}
+
+/* ---------- 开始某一关 ---------- */
+function startSortLevel(){
+  clearSortTimer();
+  sortState.busy = false;
+  sortState.selectedChip = null;
+  sortState.selectedSlot = null;
+  sortPos[sortState.diff] = sortState.level;
+
+  sortState.puzzle = makePuzzle(sortState.diff, sortState.level);
+
+  renderSort();
+  updateSortHead();
+  refreshSortHint();
+
+  if (!$('levelPanel').hidden) renderLevelPanel();
+}
+
+/* ---------- 放置 / 取回 ---------- */
+function placeChipOnCell(cellIndex, chipId){
+  if (sortState.busy) return;
+  const p = sortState.puzzle;
+  if (!p) return;
+
+  const cell = p.cells.find(c => c.index === cellIndex);
+  const chip = p.pool.find(c => c.id === chipId);
+  if (!cell || cell.locked || !chip) return;
+
+  // 如果该格已有色块，先取回池中（相当于交换）
+  if (cell.chip){
+    p.pool.push(cell.chip);
+    cell.chip = null;
+  }
+
+  // 从池中移除新放入的色块
+  p.pool = p.pool.filter(c => c.id !== chipId);
+  cell.chip = chip;
+
+  sortState.selectedChip = null;
+  sortState.selectedSlot = null;
+
+  renderSort();
+  checkBoard();
+}
+
+function takeBackCell(cellIndex){
+  if (sortState.busy) return;
+  const p = sortState.puzzle;
+  if (!p) return;
+
+  const cell = p.cells.find(c => c.index === cellIndex);
+  if (!cell || cell.locked || !cell.chip) return;
+
+  p.pool.push(cell.chip);
+  cell.chip = null;
+
+  sortState.selectedChip = null;
+  sortState.selectedSlot = null;
+
+  renderSort();
+  refreshSortHint();
+}
+
+/* ---------- 交互 ---------- */
+function onSortCellClick(idx){
+  if (sortState.busy) return;
+  const p = sortState.puzzle;
+  if (!p) return;
+
+  const cell = p.cells.find(c => c.index === idx);
+  if (!cell || cell.locked) return;
+
+  // 有选中的候选色块 → 直接放置 / 交换
+  if (sortState.selectedChip){
+    placeChipOnCell(idx, sortState.selectedChip);
+    return;
+  }
+
+  // 已放置的色块 → 点击取回
+  if (cell.chip){
+    takeBackCell(idx);
+    return;
+  }
+
+  // 空位 → 选中 / 取消选中
+  sortState.selectedSlot = (sortState.selectedSlot === idx) ? null : idx;
+  renderSort();
+  refreshSortHint();
+}
+
+function onSortChipClick(chipId){
+  if (sortState.busy) return;
+  const p = sortState.puzzle;
+  if (!p) return;
+
+  const chip = p.pool.find(c => c.id === chipId);
+  if (!chip) return;
+
+  // 如果已选中空位，点击候选色块直接填入
+  if (sortState.selectedSlot !== null){
+    placeChipOnCell(sortState.selectedSlot, chipId);
+    return;
+  }
+
+  // 否则切换候选色块的选中状态
+  sortState.selectedChip = (sortState.selectedChip === chipId) ? null : chipId;
+  renderSort();
+  refreshSortHint();
+}
+
+/* ---------- 跳过 / 下一题 ---------- */
+function nextSortLevel(){
+  clearSortTimer();
+  sortState.busy = false;
+  sortState.selectedChip = null;
+  sortState.selectedSlot = null;
+
+  if (sortState.level >= SORT_TOTAL - 1){
+    const h = $('sortHint');
+    h.textContent = '已到达最后一题，可选择其他关卡或重来';
+    h.className = 'hint';
+    return;
+  }
+
+  sortState.level++;
+  sortPos[sortState.diff] = sortState.level;
+  startSortLevel();
+}
+
+/* ============================================================
+   3. 初始化 & 事件绑定
+   ============================================================ */
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    $('view-' + tab.dataset.view).classList.add('active');
+  });
+});
+
+document.querySelectorAll('.diff-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const newDiff = btn.dataset.diff;
+    if (sortState.diff === newDiff) return;
+
+    clearSortTimer();
+    sortState.busy = false;
+    sortState.selectedChip = null;
+    sortState.selectedSlot = null;
+
+    sortPos[sortState.diff] = sortState.level;
+
+    document.querySelectorAll('.diff-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    sortState.diff = newDiff;
+    sortState.level = sortPos[newDiff] || 0;
+
+    $('levelPanel').hidden = true;
+    $('toggleLevels').textContent = '选关';
+
+    startSortLevel();
+  });
+});
+
+$('toggleLevels').addEventListener('click', () => {
+  const panel = $('levelPanel');
+  panel.hidden = !panel.hidden;
+  $('toggleLevels').textContent = panel.hidden ? '选关' : '收起';
+  if (!panel.hidden) renderLevelPanel();
+});
+
+$('sortShape').addEventListener('click', e => {
+  const cellEl = e.target.closest('.s-cell');
+  if (!cellEl) return;
+  onSortCellClick(+cellEl.dataset.index);
+});
+
+$('sortPool').addEventListener('click', e => {
+  const chipEl = e.target.closest('.pool-chip');
+  if (!chipEl) return;
+  onSortChipClick(chipEl.dataset.id);
+});
+
+$('sortReset').addEventListener('click', () => {
+  clearSortTimer();
+  sortState.busy = false;
+  sortState.selectedChip = null;
+  sortState.selectedSlot = null;
+  startSortLevel();
+
+  const h = $('sortHint');
+  h.textContent = '已重置本题';
+  h.className = 'hint';
+});
+
+$('sortSkip').addEventListener('click', () => {
+  nextSortLevel();
+});
+
+$('testRetry').addEventListener('click', resetTest);
+
+/* 启动 */
+resetTest();
+startSortLevel();
+</script>
+</body>
+</html>
